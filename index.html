@@ -125,7 +125,7 @@ function clean(x){
   return {id:x.id,type:TYPES[x.type]?x.type:'book',title:x.title.slice(0,200),by:String(x.by||'').slice(0,120),year:String(x.year||'').slice(0,4),
     genre:GENRES.includes(x.genre)?x.genre:'other',status:ST[x.status]?x.status:'want',at:num(x.at),total:num(x.total),season:num(x.season),
     started:validDate(x.started)?x.started:'',finished:validDate(x.finished)?x.finished:'',rating:r,review:String(x.review||'').slice(0,5000),
-    fav:!!x.fav,feel:FEEL[x.feel]?x.feel:'',cover:safeUrl(x.cover),color:hexOk(x.color)?x.color:'',avg:x.avg>0&&x.avg<=5?Math.round(x.avg*10)/10:0,src:String(x.src||'').slice(0,30),
+    fav:!!x.fav,feel:FEEL[x.feel]?x.feel:'',cover:safeUrl(x.cover),color:hexOk(x.color)?x.color:'',avg:x.avg>0&&x.avg<=5?Math.round(x.avg*10)/10:0,src:String(x.src||'').slice(0,30),yid:/^\d{1,12}$/.test(String(x.yid||''))?String(x.yid):'',isbn:/^\d{10,13}$/.test(String(x.isbn||''))?String(x.isbn):'',
     tried:!!x.tried,updated:+x.updated||0,
     log:(Array.isArray(x.log)?x.log:[]).filter(l=>l&&validDate(l.d)).slice(-400).map(l=>({d:l.d,t:String(l.t||'').slice(0,200),k:String(l.k||'p').slice(0,8),n:num(l.n),a:num(l.a)}))};
 }
@@ -240,6 +240,7 @@ function pageShelf(){
   const covers=S.prof.shelf!=='spines';
   const sh=(title,arr)=>{
     const sp=covers?arr.map(x=>`<button data-act="edit" data-id="${x.id}" aria-label="${esc(x.title)}" style="background:none;padding:0;min-height:0;flex:none;margin:0 3px">${coverEl(x,76,114)}</button>`).join(''):arr.map(x=>{const c=colorOf(x),h=150+hash(x.id)%50,w=isBook(x)?Math.max(26,Math.min(56,Math.round((x.total||260)/9))):x.type==='film'?32:42;
+      if(x.yid)return `<button class="spine" data-act="edit" data-id="${x.id}" aria-label="${esc(x.title)}" style="width:auto;height:auto;background:none;box-shadow:none;border-radius:3px;writing-mode:horizontal-tb;--w:${w}px;--h:${h}px;--bg:${c};--fg:${isDark(c)?'#fff':INK}"><img class="sp-img" src="https://image.yes24.com/goods/${esc(x.yid)}/SIDE/L" alt="${esc(x.title)}" style="height:${Math.max(h,170)}px;width:auto;display:block"></button>`;
       return `<button class="spine" data-act="edit" data-id="${x.id}" aria-label="${esc(x.title)}" style="width:${w}px;height:${h}px;background:${c};color:${isDark(c)?'#fff':INK}">${esc(x.title)}</button>`}).join('');
     return `<div class="card" style="background:${mix(PINK,.6)}"><div class="row" style="justify-content:space-between"><h2>${title}</h2><span class="mute">${arr.length}</span></div>${arr.length?`<div class="shelfrow" style="gap:${covers?4:2}px;padding-bottom:${covers?0:0}px">${sp}</div>`:'<p class="empty">Empty shelf for now.</p>'}</div>`;
   };
@@ -324,7 +325,7 @@ function pageProfile(){
   <div class="card"><h2>settings</h2><div class="row two"><label>Books goal<input type="number" min="1" inputmode="numeric" data-set="goalBooks" value="${p.goalBooks}"></label><label>Films goal<input type="number" min="1" inputmode="numeric" data-set="goalFilms" value="${p.goalFilms}"></label></div>
   <label>Search relay address (for films and series)<input data-set="relay" inputmode="url" placeholder="https://…workers.dev" value="${esc(p.relay)}"></label>
   <div class="row" style="margin-top:14px"><button class="dark" data-act="export">Export backup</button><label style="margin:0;flex:1;min-width:150px">Restore backup<input type="file" id="import" accept=".json,application/json"></label></div></div>
-  <p class="credit">Book data: Open Library. Film and TV data: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>`;
+  <p class="credit">Book data: Open Library and YES24 (도서 정보 제공: 예스24). Film and TV data: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>`;
 }
 function starsSVG(c){const pts=[];for(let i=0;i<10;i++){const r=i%2?10:23,a=-Math.PI/2+i*Math.PI/5;pts.push((25+r*Math.cos(a)).toFixed(1)+','+(26+r*Math.sin(a)).toFixed(1))}
   return `<svg viewBox="0 0 250 50" width="250" height="50" aria-hidden="true">${[0,1,2,3,4].map(i=>`<polygon transform="translate(${i*50} 0)" points="${pts.join(' ')}" fill="${c}" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`).join('')}</svg>`}
@@ -351,12 +352,13 @@ function pageForm(){
   const opt=(o,v)=>o.map(([a,b])=>`<option value="${esc(a)}"${String(v)===String(a)?' selected':''}>${esc(b)}</option>`).join('');
   const f=(k,l,t='text',extra='')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(x[k]||'')}" ${extra}></label>`;
   const unit=isBook(x)?['Page reached','Total pages']:['Episode reached','Episodes in season'];
-  const results=ui.results===null?'':ui.results.length?ui.results.map((r,i)=>`<button class="item" data-act="pick" data-i="${i}" style="background:#fff">${coverEl({...r,id:'r'+i},52,78)}<span><b>${esc(r.title)}</b><span class="mute">${esc(r.by||'')}${r.year?' · '+esc(r.year):''}</span></span></button>`).join(''):'<p class="empty">No results. You can fill the form by hand.</p>';
+  const results=ui.results===null?'':ui.results.length?ui.results.map((r,i)=>`<button class="item" data-act="pick" data-i="${i}" style="background:#fff">${coverEl({...r,id:'r'+i},52,78)}<span><b>${esc(r.title)}</b><span class="mute">${esc(r.by||'')}${r.year?' · '+esc(r.year):''}${r.src==='YES24'?' · YES24':''}</span></span></button>`).join(''):'<p class="empty">No results. You can fill the form by hand.</p>';
   const needRelay=!isBook(x)&&!S.prof.relay;
   return `<div class="top"><h1>${isNew?'add':'edit'}</h1><button data-act="back" aria-label="Close">✕</button></div>
   <h2 id="tl">What are you adding?</h2>${typePicker(x.type)}
-  <div class="card" style="background:${mix(PINK,.5)}"><label style="margin:0">Search by title<input id="q" value="${esc(ui.q)}" placeholder="${isBook(x)?'e.g. Normal People':'e.g. In the Mood for Love'}" enterkeyhint="search"></label>
+  <div class="card" style="background:${mix(PINK,.5)}"><label style="margin:0">Search by title<input id="q" value="${esc(ui.q)}" placeholder="${isBook(x)?'e.g. Normal People or 클린코드':'e.g. In the Mood for Love'}" enterkeyhint="search"></label>
   <button class="dark" data-act="search" style="width:100%;margin-top:10px">Search</button>${needRelay?'<p class="mute" style="margin-top:8px">Film and series search needs the search relay (profile, settings). You can still add by hand.</p>':''}<div style="margin-top:12px">${results}</div></div>
+  ${x.yid?`<p class="credit" style="margin:10px 0 0">Book info: YES24 · <a href="https://www.yes24.com/product/goods/${x.yid}" target="_blank" rel="noopener noreferrer">view on YES24</a></p>`:''}
   <form id="form">
   ${f('title','Title')}${f('by',isBook(x)?'Author':'Director or creator')}${f('year','Release year','number','min="0" max="2100" inputmode="numeric"')}
   <label>Genre<select name="genre">${opt(GENRES.map(g=>[g,g]),x.genre)}</select></label>
@@ -371,7 +373,7 @@ function pageForm(){
   <button class="dark" style="width:100%;margin-top:16px">Save</button></form>
   ${isNew?'':`<div class="row" style="margin-top:10px">${x.type!=='book'?'<button data-act="again">Log a rewatch today</button>':''}<button data-act="del">${ui.sure?'Tap again to delete':'Delete'}</button></div>
   <h2 style="margin-top:18px">history</h2>${x.log.slice().reverse().map(l=>`<p class="mute">${esc(l.d)}: ${esc(l.t)}</p>`).join('')||'<p class="mute">No entries yet.</p>'}`}
-  <p class="credit">Book data: Open Library. Film and TV data: TMDB.</p>`;
+  <p class="credit">Book data: Open Library, YES24. Film and TV data: TMDB.</p>`;
 }
 
 /* ---------- main render ---------- */
@@ -393,14 +395,34 @@ const go=t=>{ui.tab=t;ui.msg='';ui.sure=false;render();scrollTo(0,0)};
 function newDraft(){return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),type:'book',title:'',by:'',year:'',genre:'other',status:'now',at:0,total:0,season:0,started:today(),finished:'',rating:0,review:'',feel:'',fav:false,cover:'',color:'',avg:0,src:'',tried:false,updated:0,log:[]}}
 
 /* ---------- search ---------- */
+async function searchYes24(q){
+  const r=await fetch(S.prof.relay.replace(/\/$/,'')+'/yes24?q='+encodeURIComponent(q));if(!r.ok)throw new Error('yes24');
+  const j=await r.json();const items=(j&&j.data&&j.data.items)||[];
+  return items.filter(o=>/^(국내도서|외국도서)/.test(String(o.goodsSortNm||''))).slice(0,8).map(o=>{
+    const id=String(o.itemId||'').replace(/\D/g,'');
+    return {title:String(o.title||''),by:String(o.author||'').split('/')[0].replace(/\s*(저|지음|글|그림|편저|편)$/,'').trim(),year:String(o.publishDate||'').slice(0,4),
+      cover:id?`https://image.yes24.com/goods/${id}/L`:'',total:0,avg:0,src:'YES24',yid:id,isbn:String(o.isbn13||'').replace(/\D/g,''),genre:'other'}}).filter(o=>o.title&&o.yid);
+}
 async function search(q){
   const d=ui.draft;
-  if(isBook(d)){
+  if(isBook(d)&&S.prof.relay){
+    const [y,o]=await Promise.allSettled([searchYes24(q),searchOL(q)]);
+    if(y.status==='rejected'&&o.status==='rejected')throw new Error('books');
+    return [...(y.value||[]),...(o.value||[])];
+  }
+  if(isBook(d))return searchOL(q);
+  return searchOther(q);
+}
+async function searchOL(q){
+  {
     const u='https://openlibrary.org/search.json?q='+encodeURIComponent(q)+'&limit=8&fields=key,title,author_name,first_publish_year,cover_i,number_of_pages_median,subject,ratings_average';
     const r=await fetch(u);if(!r.ok)throw new Error('books');
     const j=await r.json();
     return (j.docs||[]).map(o=>({title:String(o.title||''),by:(o.author_name||[])[0]||'',year:o.first_publish_year?String(o.first_publish_year):'',cover:o.cover_i?`https://covers.openlibrary.org/b/id/${+o.cover_i}-L.jpg`:'',total:+o.number_of_pages_median||0,avg:o.ratings_average?Math.round(o.ratings_average*10)/10:0,src:'Open Library',genre:guessGenre(o.subject)})).filter(o=>o.title);
   }
+}
+async function searchOther(q){
+  const d=ui.draft;
   if(!S.prof.relay)return [];
   const r=await fetch(S.prof.relay.replace(/\/$/,'')+'/tmdb?q='+encodeURIComponent(q));if(!r.ok)throw new Error('tmdb');
   const j=await r.json();const want=d.type==='film'?'movie':'tv';
@@ -468,7 +490,7 @@ document.addEventListener('click',async e=>{
   }
   else if(a==='pick'){
     readForm();const r=ui.results[+b.dataset.i],d=ui.draft;
-    Object.assign(d,{title:r.title,by:r.by||d.by,year:r.year||d.year,cover:r.cover,genre:r.genre||d.genre,avg:r.avg||0,src:r.src||'',color:'',tried:false});
+    Object.assign(d,{title:r.title,by:r.by||d.by,year:r.year||d.year,cover:r.cover,genre:r.genre||d.genre,avg:r.avg||0,src:r.src||'',yid:r.yid||'',isbn:r.isbn||'',color:'',tried:false});
     if(r.total&&d.type!=='film')d.total=r.total;
     ui.results=null;render();scrollTo(0,0);
   }
@@ -495,6 +517,8 @@ document.addEventListener('keydown',e=>{const el=e.target.closest&&e.target.clos
   if(e.key==='ArrowRight'||e.key==='ArrowUp')v=Math.min(5,c+.5);else if(e.key==='ArrowLeft'||e.key==='ArrowDown')v=Math.max(0,c-.5);else if(e.key==='Home')v=0;else if(e.key==='End')v=5;
   if(v!==null){e.preventDefault();setRating(v)}});
 document.addEventListener('input',e=>{if(e.target.id==='q')ui.q=e.target.value});
+document.addEventListener('error',e=>{const im=e.target;if(!im||!im.classList||!im.classList.contains('sp-img'))return;const b=im.parentNode,t=b.getAttribute('aria-label')||'';
+  b.style.cssText+=';width:var(--w);height:var(--h);background:var(--bg);color:var(--fg);writing-mode:vertical-rl;border-radius:4px 4px 0 0;box-shadow:inset 0 8px 0 #fff4';b.textContent=t},true);
 document.addEventListener('submit',e=>{e.preventDefault();saveDraft()});
 document.addEventListener('change',async e=>{
   const t=e.target;
