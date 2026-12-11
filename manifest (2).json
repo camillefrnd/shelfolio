@@ -1,0 +1,15 @@
+{
+ "name": "Shelfolio",
+ "short_name": "Shelfolio",
+ "start_url": "./",
+ "display": "standalone",
+ "background_color": "#FBF6EA",
+ "theme_color": "#FBF6EA",
+ "icons": [
+  {
+   "src": "icon.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
