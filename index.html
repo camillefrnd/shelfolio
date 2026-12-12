@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Shelfolio</title>
 <meta name="apple-mobile-web-app-title" content="Shelfolio">
-<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png?v=3">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#FBF6EA">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;600;700;800&family=Instrument+Serif:ital@1&display=swap">
 <style>
@@ -69,6 +69,11 @@ nav .on{background:var(--pink);color:var(--ink)}
 .stamp .pen{position:absolute;right:-6px;bottom:-6px;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center}
 .burst{clip-path:var(--burst);background:var(--butter);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .shelfrow{display:flex;align-items:flex-end;gap:2px;overflow-x:auto;border-bottom:5px solid var(--ink);padding:10px 4px 0;min-height:60px}
+.spine.dvd{writing-mode:horizontal-tb;display:flex;flex-direction:column;gap:3px;padding:3px;background:#1d0f1a;border-radius:3px;white-space:normal;box-shadow:inset 0 0 0 1px #fff3,2px 0 0 #0002;overflow:hidden}
+.dvd .t{height:12px;flex:none;border-radius:2px;background:linear-gradient(90deg,#fff 0 18%,transparent 18% 30%,#fff 30% 42%,transparent 42%),var(--c);opacity:.95}
+.dvd .l{flex:1;min-height:0;border-radius:1px;background:var(--c);color:var(--fg);writing-mode:vertical-rl;font-size:10px;font-weight:800;line-height:1.1;overflow:hidden;padding:5px 0;text-align:left;display:block}
+.dvd .b{height:8px;flex:none;border-radius:2px;background:#f4efe6}
+.dvd.ser .b{height:3px;box-shadow:0 5px 0 #f4efe6}
 .spine{flex:none;border:0;border-radius:4px 4px 0 0;padding:0;min-height:0;writing-mode:vertical-rl;font-size:11px;font-weight:700;overflow:hidden;white-space:nowrap;box-shadow:inset 0 8px 0 #fff4}
 .pie{width:112px;height:112px;flex:none;border-radius:50%}
 .legend{font-size:13px;display:flex;flex-direction:column;gap:5px}.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
@@ -116,7 +121,7 @@ const FEEL={'😻':'loved it','🥹':'made me cry','🤯':'mind blown','😕':'c
 const TMDB_GENRES={28:'action',12:'action',16:'animation',35:'comedy',80:'mystery & thriller',99:'documentary',18:'drama',10751:'comedy',14:'fantasy',36:'history',27:'horror',9648:'mystery & thriller',10749:'romance',878:'sci-fi',53:'mystery & thriller',10752:'history',37:'action',10759:'action',10765:'sci-fi',10768:'history',10762:'animation',10766:'drama'};
 const ARCH={'literary fiction':'the literary wanderer','romance':'the quiet romantic','mystery & thriller':'the midnight detective','fantasy':'the dreamer of other worlds','sci-fi':'the future gazer','horror':'the shadow chaser','history':'the time traveler','biography':'the people watcher','poetry':'the line collector','drama':'the heart on the sleeve','comedy':'the comfort laugher','action':'the adrenaline seeker','animation':'the forever kid','documentary':'the curious mind','other':'the open explorer'};
 let S={items:{},prof:{nick:'',photo:'',goalBooks:50,goalFilms:60,relay:'',shelf:'covers'}};
-let ui={editName:false,note:null,q:'',tab:'home',listTab:'done',cal:'month',calDate:new Date(),year:new Date().getFullYear(),draft:null,results:null,msg:'',sure:false};
+let ui={imp:null,impBusy:false,enrich:null,editName:false,note:null,q:'',tab:'home',listTab:'done',cal:'month',calDate:new Date(),year:new Date().getFullYear(),draft:null,results:null,msg:'',sure:false};
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -145,7 +150,7 @@ function clean(x){
     genre:GENRES.includes(x.genre)?x.genre:'other',status:ST[x.status]?x.status:'want',at:num(x.at),total:num(x.total),season:num(x.season),
     started:validDate(x.started)?x.started:'',finished:validDate(x.finished)?x.finished:'',rating:r,review:String(x.review||'').slice(0,5000),
     fav:!!x.fav,feel:FEEL[x.feel]?x.feel:'',cover:safeUrl(x.cover),color:hexOk(x.color)?x.color:'',avg:x.avg>0&&x.avg<=5?Math.round(x.avg*10)/10:0,src:String(x.src||'').slice(0,30),yid:/^\d{1,12}$/.test(String(x.yid||''))?String(x.yid):'',isbn:/^\d{10,13}$/.test(String(x.isbn||''))?String(x.isbn):'',
-    tried:!!x.tried,updated:+x.updated||0,
+    enr:Math.max(0,Math.min(2,+x.enr||0)),tried:!!x.tried,updated:+x.updated||0,
     log:(Array.isArray(x.log)?x.log:[]).filter(l=>l&&validDate(l.d)).slice(-400).map(l=>({d:l.d,t:String(l.t||'').slice(0,200),k:String(l.k||'p').slice(0,8),n:num(l.n),a:num(l.a)}))};
 }
 function load(){
@@ -262,14 +267,17 @@ function pageShelf(){
   const covers=S.prof.shelf!=='spines';
   const sh=(title,arr)=>{
     const sp=covers?arr.map(x=>`<button data-act="edit" data-id="${x.id}" aria-label="${esc(x.title)}" style="background:none;padding:0;min-height:0;flex:none;margin:0 3px">${coverEl(x,76,114)}</button>`).join(''):arr.map(x=>{const c=colorOf(x),h=150+hash(x.id)%50,w=isBook(x)?Math.max(26,Math.min(56,Math.round((x.total||260)/9))):x.type==='film'?32:42;
+      if(x.type!=='book'){const sr=x.type==='series',m=Math.max(70,Math.min(200,x.total||110)),hh=sr?200:Math.round(150+(m-70)/130*70),ww=sr?Math.round(34+Math.min(x.total||8,24)*1.1):Math.round(30+(m-70)/130*14);
+        return `<button class="spine dvd${sr?' ser':''}" data-act="edit" data-id="${x.id}" aria-label="${esc(x.title)}" style="width:${ww}px;height:${hh}px;--c:${c};--fg:${isDark(c)?'#fff':INK}"><span class="t"></span><span class="l">${esc(x.title)}</span><span class="b"></span></button>`}
       if(x.yid)return `<button class="spine" data-act="edit" data-id="${x.id}" aria-label="${esc(x.title)}" style="width:auto;height:auto;background:none;box-shadow:none;border-radius:3px;writing-mode:horizontal-tb;--w:${w}px;--h:${h}px;--bg:${c};--fg:${isDark(c)?'#fff':INK}"><img class="sp-img" src="https://image.yes24.com/goods/${esc(x.yid)}/SIDE/L" alt="${esc(x.title)}" style="height:${Math.max(h,170)}px;width:auto;display:block"></button>`;
       return `<button class="spine" data-act="edit" data-id="${x.id}" aria-label="${esc(x.title)}" style="width:${w}px;height:${h}px;background:${c};color:${isDark(c)?'#fff':INK}">${esc(x.title)}</button>`}).join('');
     return `<div class="card" style="background:${mix(PINK,.6)}"><div class="row" style="justify-content:space-between"><h2>${title}</h2><span class="mute">${arr.length}</span></div>${arr.length?`<div class="shelfrow" style="gap:${covers?4:2}px;padding-bottom:${covers?0:0}px">${sp}</div>`:'<p class="empty">Empty shelf for now.</p>'}</div>`;
   };
   const d=done().filter(x=>yearOf(x.finished)===y).sort((a,b)=>a.finished.localeCompare(b.finished));
+  const und=done().filter(x=>!x.finished);
   return `<div class="top"><h1>shelf</h1><div class="row" style="align-items:center"><button data-act="year" data-n="-1" aria-label="Previous year">‹</button><b>${y}</b><button data-act="year" data-n="1" aria-label="Next year">›</button></div></div>
   <div class="tabs">${[['covers','covers'],['spines','spines']].map(([k,l])=>`<button data-act="shelfview" data-k="${k}" class="${(S.prof.shelf!=='spines'?'covers':'spines')===k?'on':''}">${l}</button>`).join('')}</div>
-  ${sh('books',d.filter(isBook))}${sh('films',d.filter(x=>x.type==='film'))}${sh('series',d.filter(x=>x.type==='series'))}`;
+  ${sh('books',d.filter(isBook))}${sh('films',d.filter(x=>x.type==='film'))}${sh('series',d.filter(x=>x.type==='series'))}${und.length?sh('finished, no date',und):''}`;
 }
 function deco(i){
   const a='class="deco" aria-hidden="true" style="';
@@ -353,7 +361,23 @@ function pageSettings(){
   <label>Search relay address (for films and series)<input data-set="relay" inputmode="url" placeholder="https://…workers.dev" value="${esc(p.relay)}"></label>
   <div class="row" style="margin-top:14px"><button class="dark" data-act="export">Export backup</button><label style="margin:0;flex:1;min-width:150px">Restore backup<input type="file" id="import" accept=".json,application/json"></label></div></div>
 
+  <div class="card"><h2>import</h2>${importCard()}</div>
   <p class="credit">Book data: Open Library and YES24 (도서 정보 제공: 예스24). Film and TV data: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>`;
+}
+function importCard(){
+  const m=ui.imp;
+  if(ui.enrich)return `<p role="status">Fetching covers and genres… ${ui.enrich.n} of ${ui.enrich.t}</p><p class="mute">You can keep using the app. Please keep it open until this finishes.</p>`;
+  if(ui.impBusy)return '<p role="status">Reading your files…</p>';
+  if(m){const s=m.st,parts=[];
+    if(s.books)parts.push(`${s.books} book${s.books===1?'':'s'} read`);if(s.reading)parts.push(`${s.reading} currently reading`);if(s.toread)parts.push(`${s.toread} to read`);
+    if(s.films)parts.push(`${s.films} film${s.films===1?'':'s'} watched`);if(s.wish)parts.push(`${s.wish} on your watchlist`);
+    return m.items.length?`<p style="line-height:1.5">Found ${parts.join(', ')}.${s.skip?` ${s.skip} already on your shelf will be skipped.`:''}${s.undated?` ${s.undated} finished titles have no date; they appear under “no date” on the shelf.`:''}</p>
+    <div class="row" style="margin-top:10px"><button class="dark" data-act="doimport">Import ${m.items.length} titles</button><button data-act="cancelimport">Cancel</button></div>`
+    :`<p>Nothing new to import${s.skip?` (${s.skip} already on your shelf)`:''}.</p><button data-act="cancelimport" style="margin-top:8px">OK</button>`;}
+  const left=all().some(x=>(x.type==='book'&&!x.enr&&(x.cover===''||x.genre==='other'))||(x.type==='film'&&S.prof.relay&&(x.enr||0)<2));
+  return `<p class="mute" style="line-height:1.5;margin-bottom:6px">Goodreads: choose your library export CSV. Letterboxd: choose the ZIP, or its CSV files (diary, ratings, reviews, watched, watchlist). You can pick several files at once. Files are read on this phone only.</p>
+  <label style="margin:0">Choose files<input type="file" id="importcsv" multiple accept=".csv,.zip,text/csv,application/zip"></label>
+  ${left?`<button data-act="enrich" style="margin-top:10px">Fetch missing covers, genres and film lengths</button>`:''}`;
 }
 function starsSVG(c){const pts=[];for(let i=0;i<10;i++){const r=i%2?10:23,a=-Math.PI/2+i*Math.PI/5;pts.push((25+r*Math.cos(a)).toFixed(1)+','+(26+r*Math.sin(a)).toFixed(1))}
   return `<svg viewBox="0 0 250 50" width="250" height="50" aria-hidden="true">${[0,1,2,3,4].map(i=>`<polygon transform="translate(${i*50} 0)" points="${pts.join(' ')}" fill="${c}" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`).join('')}</svg>`}
@@ -391,6 +415,7 @@ function pageForm(){
   ${f('title','Title')}${f('by',isBook(x)?'Author':'Director or creator')}${f('year','Release year','number','min="0" max="2100" inputmode="numeric"')}
   <label>Genre<select name="genre">${opt(GENRES.map(g=>[g,g]),x.genre)}</select></label>
   <label>Status<select name="status">${opt(Object.entries(ST),x.status)}</select></label>
+  ${x.type==='film'?f('total','Length in minutes (sets spine size)','number','min="0" max="600" inputmode="numeric"'):''}
   ${x.type!=='film'?`<div class="row two">${f('at',unit[0],'number','min="0" inputmode="numeric"')}${f('total',unit[1],'number','min="0" inputmode="numeric"')}</div>`:''}
   ${x.type==='series'?f('season','Season','number','min="0" inputmode="numeric"'):''}
   <div class="row two">${f('started','Started','date')}${f('finished','Finished','date')}</div>
@@ -459,7 +484,141 @@ async function searchOther(q){
   if(!S.prof.relay)return [];
   const r=await fetch(S.prof.relay.replace(/\/$/,'')+'/tmdb?q='+encodeURIComponent(q));if(!r.ok)throw new Error('tmdb');
   const j=await r.json();const want=d.type==='film'?'movie':'tv';
-  return (j.results||[]).filter(o=>o.media_type===want).slice(0,8).map(o=>({title:String(o.title||o.name||''),by:'',year:String(o.release_date||o.first_air_date||'').slice(0,4),cover:o.poster_path?'https://image.tmdb.org/t/p/w342'+String(o.poster_path).replace(/[^A-Za-z0-9._\/-]/g,''):'',avg:o.vote_average?Math.round(o.vote_average/2*10)/10:0,src:'TMDB',genre:(o.genre_ids||[]).map(g=>TMDB_GENRES[g]).find(Boolean)||'other'}));
+  return (j.results||[]).filter(o=>o.media_type===want).slice(0,8).map(o=>({title:String(o.title||o.name||''),by:'',year:String(o.release_date||o.first_air_date||'').slice(0,4),cover:o.poster_path?'https://image.tmdb.org/t/p/w342'+String(o.poster_path).replace(/[^A-Za-z0-9._\/-]/g,''):'',avg:o.vote_average?Math.round(o.vote_average/2*10)/10:0,src:'TMDB',tid:o.id,genre:(o.genre_ids||[]).map(g=>TMDB_GENRES[g]).find(Boolean)||'other'}));
+}
+
+
+/* ---------- import (Goodreads CSV, Letterboxd CSV or ZIP) ---------- */
+function parseCSV(t){
+  t=String(t).replace(/^﻿/,'');const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;
+    else if(c===','){row.push(f);f=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);f='';if(row.length>1||row[0]!=='')rows.push(row);row=[]}
+    else f+=c}
+  if(f!==''||row.length){row.push(f);rows.push(row)}
+  if(!rows.length)return {head:[],rows:[]};
+  const head=rows[0].map(h=>h.trim());
+  return {head,rows:rows.slice(1).map(r=>Object.fromEntries(head.map((h,i)=>[h,(r[i]||'').trim()])))};
+}
+async function readZip(file){
+  const buf=await file.arrayBuffer(),v=new DataView(buf),u8=new Uint8Array(buf),out={};
+  let e=-1;for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-70000);i--){if(v.getUint32(i,true)===0x06054b50){e=i;break}}
+  if(e<0)throw new Error('zip');
+  const n=v.getUint16(e+10,true);let p=v.getUint32(e+16,true);
+  for(let i=0;i<n;i++){
+    if(v.getUint32(p,true)!==0x02014b50)break;
+    const method=v.getUint16(p+10,true),csize=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),el=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),lo=v.getUint32(p+42,true);
+    const name=new TextDecoder().decode(u8.subarray(p+46,p+46+nl));p+=46+nl+el+cl;
+    if(!/^(diary|ratings|reviews|watched|watchlist)\.csv$/i.test(name))continue;
+    const ln=v.getUint16(lo+26,true),le=v.getUint16(lo+28,true),start=lo+30+ln+le,data=u8.subarray(start,start+csize);
+    let bytes;
+    if(method===0)bytes=data;
+    else if(method===8){const ds=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));bytes=new Uint8Array(await new Response(ds).arrayBuffer())}
+    else continue;
+    out[name.toLowerCase()]=new TextDecoder().decode(bytes);
+  }
+  return out;
+}
+const gDate=s=>{const m=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(s||'');return m?`${m[1]}-${m[2]}-${m[3]}`:''};
+const normT=s=>String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+async function readImportFiles(files){
+  const lb={},gr=[];
+  for(const f of files){
+    const nm=f.name.toLowerCase();
+    if(nm.endsWith('.zip')){const z=await readZip(f);for(const k in z)lb[k.replace('.csv','')]=parseCSV(z[k]);continue}
+    const p=parseCSV(await f.text());if(!p.head.length)continue;
+    if(p.head.includes('Exclusive Shelf')&&p.head.includes('Title')){gr.push(p);continue}
+    if(p.head.includes('Letterboxd URI')){
+      let k=['watchlist','watched','diary','ratings','reviews'].find(w=>nm.includes(w));
+      if(!k)k=p.head.includes('Review')?'reviews':p.head.includes('Watched Date')?'diary':p.head.includes('Rating')?'ratings':'watched';
+      lb[k]=p}
+  }
+  return {lb,gr};
+}
+function existingKeys(){
+  const k=new Set();
+  for(const x of all()){k.add((x.type==='book'?'b|':'f|')+normT(x.title)+'|'+(x.type==='book'?normT(x.by):x.year));if(x.isbn)k.add('i|'+x.isbn)}
+  return k;
+}
+let impSeq=0;
+const newId=()=>'i'+Date.now().toString(36)+(impSeq++).toString(36)+Math.random().toString(36).slice(2,4);
+function buildImport({lb,gr}){
+  const have=existingKeys(),items=[],st={books:0,reading:0,toread:0,films:0,wish:0,skip:0,undated:0};const now=Date.now();
+  for(const g of gr)for(const r of g.rows){
+    const title=r['Title'].replace(/\s*\([^()]*#[\d.]+[^()]*\)\s*$/,'').trim();if(!title)continue;
+    const isbn=(r['ISBN13']||'').replace(/\D/g,'')||(r['ISBN']||'').replace(/\D/g,'');
+    const by=r['Author']||'';
+    const key='b|'+normT(title)+'|'+normT(by);
+    if(have.has(key)||(isbn&&have.has('i|'+isbn))){st.skip++;continue}
+    have.add(key);if(isbn)have.add('i|'+isbn);
+    const sh=r['Exclusive Shelf'],status=sh==='read'?'done':sh==='currently-reading'?'now':'want';
+    const total=+r['Number of Pages']||0,rt=+r['My Rating']||0,fin=gDate(r['Date Read']),add=gDate(r['Date Added']);
+    const it={id:newId(),type:'book',title,by,year:(r['Original Publication Year']||r['Year Published']||'').slice(0,4),genre:'other',status,at:status==='done'?total:0,total,season:0,
+      started:status==='now'?add:'',finished:status==='done'?fin:'',rating:status==='done'&&rt?Math.min(5,rt):0,review:r['My Review']||'',fav:false,feel:'',
+      cover:isbn?`https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`:'',color:'',avg:0,src:'',isbn:/^\d{13}$/.test(isbn)?isbn:'',yid:'',enr:0,tried:false,updated:now-items.length,log:[]};
+    if(status==='done'&&fin)it.log.push({d:fin,t:'finished',k:'done',n:0,a:total});
+    if(status==='done'){st.books++;if(!fin)st.undated++}else if(status==='now')st.reading++;else st.toread++;
+    items.push(it);
+  }
+  const W=lb.watched?lb.watched.rows:[],D=lb.diary?lb.diary.rows:[],R=lb.ratings?lb.ratings.rows:[],V=lb.reviews?lb.reviews.rows:[],L=lb.watchlist?lb.watchlist.rows:[];
+  if(W.length||D.length||R.length||L.length){
+    const bulk=W.length?W.map(r=>r.Date).sort()[0]:'';
+    const map=new Map();
+    const get=(r,status)=>{const k=normT(r.Name)+'|'+r.Year;let it=map.get(k);
+      if(!it){it={id:newId(),type:'film',title:r.Name,by:'',year:(r.Year||'').slice(0,4),genre:'other',status,at:0,total:0,season:0,started:'',finished:'',rating:0,review:'',fav:false,feel:'',cover:'',color:'',avg:0,src:'',isbn:'',yid:'',enr:0,tried:false,updated:now-map.size,log:[]};map.set(k,it)}
+      return it};
+    for(const r of L)get(r,'want');
+    for(const r of W){const it=get(r,'done');it.status='done';if(r.Date&&r.Date!==bulk)it.finished=r.Date}
+    for(const r of R){const it=get(r,'done');it.status='done';it.rating=+r.Rating||0}
+    for(const r of D.slice().sort((a,b)=>(a['Watched Date']||a.Date).localeCompare(b['Watched Date']||b.Date))){
+      const it=get(r,'done');it.status='done';const d=r['Watched Date']||r.Date;
+      if(!it.finished||d>it.finished)it.finished=d;
+      if(!it.rating&&r.Rating)it.rating=+r.Rating;
+      it.log.push({d,t:r.Rewatch?'rewatched':'finished',k:'done',n:0,a:0})}
+    for(const r of V){const it=get(r,'done');it.status='done';if(r.Review)it.review=r.Review;if(!it.rating&&r.Rating)it.rating=+r.Rating}
+    for(const it of map.values()){
+      const key='f|'+normT(it.title)+'|'+it.year;
+      if(have.has(key)){st.skip++;continue}
+      have.add(key);
+      if(it.status==='done'){st.films++;if(!it.finished)st.undated++}else st.wish++;
+      items.push(it)}
+  }
+  return {items,st};
+}
+async function runtimeOf(id){
+  try{const r=await fetch(S.prof.relay.replace(/\/$/,'')+'/tmdb-movie?id='+encodeURIComponent(id));if(!r.ok)return 0;const j=await r.json();return Math.min(600,+j.runtime||0)}catch(e){return 0}
+}
+async function enrichImported(){
+  if(ui.enrich)return;
+  const todo=all().filter(x=>(x.type==='book'&&!x.enr)||(x.type==='film'&&S.prof.relay&&(x.enr||0)<2));
+  if(!todo.length)return;
+  const hasRelay=!!S.prof.relay;ui.enrich={n:0,t:todo.length};let done=0;
+  const one=async x=>{
+    try{
+      if(x.type==='film'){
+        if(!hasRelay)return;
+        const r=await fetch(S.prof.relay.replace(/\/$/,'')+'/tmdb?q='+encodeURIComponent(x.title));if(!r.ok)return;
+        const j=await r.json();const m=(j.results||[]).filter(o=>o.media_type==='movie');
+        const y=o=>String(o.release_date||'').slice(0,4);
+        const o=m.find(o=>y(o)===x.year)||m.find(o=>Math.abs(+y(o)-+x.year)<=1)||(x.year?null:m[0]);
+        if(o){if(!x.total&&o.id)x.total=await runtimeOf(o.id);if(o.poster_path&&!x.cover)x.cover='https://image.tmdb.org/t/p/w342'+String(o.poster_path).replace(/[^A-Za-z0-9._\/-]/g,'');
+          if(o.vote_average)x.avg=Math.round(o.vote_average/2*10)/10;x.src='TMDB';x.genre=(o.genre_ids||[]).map(g=>TMDB_GENRES[g]).find(Boolean)||x.genre;x.tried=false}
+      }else{
+        const r=await fetch('https://openlibrary.org/search.json?q='+encodeURIComponent(x.title+' '+x.by)+'&limit=3&fields=key,title,author_name,cover_i,subject,ratings_average');if(!r.ok)return;
+        const j=await r.json();const o=(j.docs||[]).find(o=>normT(o.title||'')===normT(x.title))||(j.docs||[])[0];
+        if(o){if(!x.cover&&o.cover_i)x.cover=`https://covers.openlibrary.org/b/id/${+o.cover_i}-L.jpg`;
+          if(x.genre==='other')x.genre=guessGenre(o.subject);if(!x.avg&&o.ratings_average){x.avg=Math.round(o.ratings_average*10)/10;x.src='Open Library'}x.tried=false}
+      }
+      x.enr=2;
+    }catch(e){}
+  };
+  let idx=0;const worker=async()=>{while(idx<todo.length){const x=todo[idx++];await one(x);ui.enrich.n=++done;
+    if(done%8===0){persist();if(ui.tab==='settings')render()}await new Promise(r=>setTimeout(r,120))}};
+  await Promise.all([worker(),worker(),worker()]);
+  persist();const skipped=hasRelay?'':' Film posters need your search relay address.';ui.enrich=null;
+  ui.msg='Covers and genres are up to date.'+skipped;render();
 }
 
 /* ---------- actions ---------- */
@@ -528,6 +687,7 @@ document.addEventListener('click',async e=>{
     readForm();const r=ui.results[+b.dataset.i],d=ui.draft;
     Object.assign(d,{title:r.title,by:r.by||d.by,year:r.year||d.year,cover:r.cover,genre:r.genre||d.genre,avg:r.avg||0,src:r.src||'',yid:r.yid||'',isbn:r.isbn||'',color:'',tried:false});
     if(r.total&&d.type!=='film')d.total=r.total;
+    if(r.tid&&d.type==='film'&&S.prof.relay&&!d.total){const m=await runtimeOf(r.tid);if(m&&ui.draft===d&&d.title===r.title)d.total=m}
     ui.results=null;render();scrollTo(0,0);
   }
   else if(a==='settype'){readForm();const d=ui.draft;d.type=b.dataset.k;ui.results=null;
@@ -538,6 +698,9 @@ document.addEventListener('click',async e=>{
   else if(a==='again'){readForm();const x=ui.draft;x.log.push({d:today(),t:'rewatched',k:'again',n:0,a:0});S.items[x.id]=clean({...x});S.items[x.id].updated=Date.now();persist();ui.msg='Rewatch logged.';render()}
   else if(a==='del'){if(ui.sure){delete S.items[ui.draft.id];persist();go('lists')}else{ui.sure=true;render()}}
   else if(a==='export')exportBackup();
+  else if(a==='cancelimport'){ui.imp=null;render()}
+  else if(a==='doimport'&&ui.imp){const n=ui.imp.items.length;for(const it of ui.imp.items){const c=clean(it);if(c)S.items[c.id]=c}ui.imp=null;persist();ui.msg=`Imported ${n} titles.`;render();enrichImported()}
+  else if(a==='enrich'){enrichImported()}
 });
 function setRating(v){
   if(!ui.draft)return;ui.draft.rating=v;
@@ -571,6 +734,12 @@ document.addEventListener('change',async e=>{
   else if(t.id==='nick'){S.prof.nick=t.value.trim().slice(0,30);ui.editName=false;persist();render()}
   else if(t.dataset&&t.dataset.set){const k=t.dataset.set;if(k==='relay'){const u=safeUrl(t.value.trim());S.prof.relay=u;ui.msg=t.value.trim()&&!u?'The relay address must start with https://':'';}else S.prof[k]=num(t.value)||S.prof[k];persist();render()}
   else if(t.id==='photo'&&t.files[0]){try{S.prof.photo=await resizePhoto(t.files[0]);persist();render()}catch(err){ui.msg='That photo could not be read.';render()}}
+  else if(t.id==='importcsv'&&t.files.length){
+    ui.impBusy=true;ui.imp=null;render();
+    try{const data=await readImportFiles([...t.files]);ui.imp=buildImport(data);if(!data.gr.length&&!Object.keys(data.lb).length)ui.msg='I could not recognise those files. Use the Goodreads library export or the Letterboxd export.';else ui.msg=''}
+    catch(err){ui.imp=null;ui.msg='Those files could not be read.'}
+    ui.impBusy=false;render();
+  }
   else if(t.id==='import'&&t.files[0]){
     try{const j=JSON.parse(await t.files[0].text());const arr=Array.isArray(j)?j:j.items;let n=0;for(const o of arr||[]){const c=clean(o);if(c){S.items[c.id]=c;n++}}
       if(j.prof&&typeof j.prof==='object'){S.prof.nick=j.prof.nick==='reader'?S.prof.nick:String(j.prof.nick||S.prof.nick).slice(0,30);S.prof.goalBooks=num(j.prof.goalBooks)||S.prof.goalBooks;S.prof.goalFilms=num(j.prof.goalFilms)||S.prof.goalFilms;if(/^data:image\/jpeg;base64,/.test(j.prof.photo||''))S.prof.photo=j.prof.photo}
