@@ -27,6 +27,21 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px}
 .tabs button{flex:none;border-radius:18px 18px 0 0;background:#fff8}
 .tabs button.on{background:var(--ink);color:var(--cream);box-shadow:0 -3px 0 var(--rose) inset}
+.datecard{flex:none;width:96px;border-radius:12px;background:#fff;box-shadow:0 3px 8px #0002;transform:rotate(3deg);overflow:hidden;text-align:center;position:relative;margin-top:2px}
+.datecard .wd{background:var(--plum);color:#fff;font:700 12px Urbanist;padding:9px 0 5px}
+.datecard .md{font:italic 400 28px/1 'Instrument Serif',serif;padding:8px 4px 11px;color:var(--ink)}
+.datecard::before,.datecard::after{content:'';position:absolute;top:3px;width:7px;height:7px;border-radius:50%;background:var(--cream);box-shadow:inset 0 1px 2px #0006}
+.datecard::before{left:16px}.datecard::after{right:16px}
+.pop{position:relative;width:min(100%,380px);max-height:90vh;overflow:auto;border-radius:26px;padding:20px 18px 22px;box-shadow:0 14px 34px #0006}
+.pop .x{position:absolute;right:10px;top:10px;width:40px;height:40px;padding:0;border-radius:50%;background:var(--ink);color:#fff;font-size:18px;z-index:2}
+.pop h3{font:italic 400 28px/1.05 'Instrument Serif',serif;margin:0 0 4px}
+.heart{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700}
+.heart input{position:absolute;opacity:0;width:1px;height:1px}
+.heart span{font-size:30px;line-height:1;color:#00000033}
+.heart input:checked+span{color:#E0457B}
+.heart input:focus-visible+span{outline:3px solid var(--plum);border-radius:6px}
+.filters{display:flex;gap:8px;margin:0 0 14px}
+.filters select{margin:0;flex:1;min-width:0;padding:10px 8px;font-size:14px}
 .iw{position:relative}
 .iw .item{margin-bottom:12px;padding-right:14px}
 .rs{position:relative;display:block;height:var(--h,18px);width:calc(var(--h,18px)*5);margin-top:6px}
@@ -121,7 +136,7 @@ const FEEL={'😻':'loved it','🥹':'made me cry','🤯':'mind blown','😕':'c
 const TMDB_GENRES={28:'action',12:'action',16:'animation',35:'comedy',80:'mystery & thriller',99:'documentary',18:'drama',10751:'comedy',14:'fantasy',36:'history',27:'horror',9648:'mystery & thriller',10749:'romance',878:'sci-fi',53:'mystery & thriller',10752:'history',37:'action',10759:'action',10765:'sci-fi',10768:'history',10762:'animation',10766:'drama'};
 const ARCH={'literary fiction':'the literary wanderer','romance':'the quiet romantic','mystery & thriller':'the midnight detective','fantasy':'the dreamer of other worlds','sci-fi':'the future gazer','horror':'the shadow chaser','history':'the time traveler','biography':'the people watcher','poetry':'the line collector','drama':'the heart on the sleeve','comedy':'the comfort laugher','action':'the adrenaline seeker','animation':'the forever kid','documentary':'the curious mind','other':'the open explorer'};
 let S={items:{},prof:{nick:'',photo:'',goalBooks:50,goalFilms:60,relay:'',shelf:'covers'}};
-let ui={imp:null,impBusy:false,enrich:null,editName:false,note:null,q:'',tab:'home',listTab:'done',cal:'month',calDate:new Date(),year:new Date().getFullYear(),draft:null,results:null,msg:'',sure:false};
+let ui={month:'',rmin:'',card:null,imp:null,impBusy:false,enrich:null,editName:false,note:null,q:'',tab:'home',listTab:'done',cal:'month',calDate:new Date(),year:new Date().getFullYear(),draft:null,results:null,msg:'',sure:false};
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -242,21 +257,23 @@ function pageHome(){
   const tiles=now.map(x=>{
     const c=mix(colorOf(x),.45),p=pct(x);
     const upd=x.type==='film'?`<button data-act="finishnow" data-id="${x.id}" class="dark">Mark as watched</button>`
-      :`<span class="row" style="flex-wrap:nowrap;margin-top:8px"><input type="number" min="0" inputmode="numeric" aria-label="${x.type==='book'?'Page':'Episode'} reached" data-prog="${x.id}" placeholder="${x.type==='book'?'page':'episode'}" style="margin:0"><button data-act="logprog" data-id="${x.id}" class="dark">Log</button></span>`;
+      :`<span class="row" style="flex-wrap:nowrap;margin-top:8px"><input type="number" min="0" inputmode="numeric" aria-label="${x.type==='book'?'Page':'Episode'} reached" data-prog="${x.id}" placeholder="Update" style="margin:0"><button data-act="logprog" data-id="${x.id}" class="dark">Log</button></span>`;
     return `<div class="tile" style="background:${c}">${coverEl(x,92,138)}<div style="flex:1;min-width:0"><button data-act="edit" data-id="${x.id}" style="background:none;padding:0;text-align:left;min-height:0;display:block"><b style="font-size:17px">${esc(x.title)}</b><span class="mute" style="display:block;font-weight:400">${esc(x.by||TYPES[x.type])}</span></button>
-    ${x.type!=='film'?`<div class="bar"><i style="width:${p}%"></i></div><span class="mute">${esc(progress(x)||'not started')}${x.total?', '+p+'%':''}</span>`:''}${upd}</div></div>`;
+    ${x.type!=='film'?`<div class="bar"><i style="width:${p}%"></i></div><span class="mute">${x.total?p+'%':esc(progress(x)||'not started')}</span>`:''}${upd}</div></div>`;
   }).join('');
   const top=all().filter(x=>x.fav).sort((a,b)=>b.updated-a.updated).slice(0,3);
   const y=new Date().getFullYear(),dn=done().filter(x=>yearOf(x.finished)===y);
   const nb=dn.filter(isBook).length,nf=dn.filter(x=>x.type==='film').length;
   const goal=(a,b,n)=>`<div style="margin-bottom:12px"><div class="row" style="justify-content:space-between;align-items:baseline"><span><b style="font-size:26px">${a}</b> <span class="mute">of ${b} ${n}</span></span><span class="mute">${Math.min(100,Math.round(a/b*100))}%</span></div><div class="bar" style="background:#eee"><i style="width:${Math.min(100,a/b*100)}%"></i></div></div>`;
-  return `<div class="top"><h1>home</h1></div>
+  const tdy=new Date(),WD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][tdy.getDay()];
+  return `<div class="top"><h1>home</h1><div class="datecard" role="img" aria-label="Today is ${WD}, ${MONTHS[tdy.getMonth()]} ${tdy.getDate()}"><div class="wd">${WD}</div><div class="md">${MONTHS[tdy.getMonth()]}, ${tdy.getDate()}</div></div></div>
   <h2>currently</h2>${now.length?`<div class="swipe">${tiles}</div>`:'<p class="empty">Nothing in progress. Tap + to add a title.</p>'}
   <div class="card" style="margin-top:16px;background:${PINK}"><h2>your top 3</h2>${top.length?`<div class="row" style="justify-content:space-between;flex-wrap:nowrap">${top.map(x=>`<button data-act="edit" data-id="${x.id}" style="background:none;padding:0;min-height:0">${coverEl(x,92,138)}</button>`).join('')}</div>`:'<p class="mute">Mark titles as favorites to see them here.</p>'}</div>
   <div class="card"><h2>this year</h2>${goal(nb,S.prof.goalBooks,'books')}${goal(nf,S.prof.goalFilms,'films')}</div>`;
 }
 function pageLists(){
-  const a=all().sort((x,y)=>y.updated-x.updated);
+  const dk=x=>x.status==='done'?x.finished:x.status==='now'?x.started:'';
+  const a=all().sort((x,y)=>{const p=dk(x),q=dk(y);if(p&&q)return q.localeCompare(p)||y.updated-x.updated;if(p)return -1;if(q)return 1;return y.updated-x.updated});
   const f={done:x=>x.status==='done',watch:x=>x.status==='want'&&x.type!=='book',read:x=>x.status==='want'&&x.type==='book',now:x=>x.status==='now',dnf:x=>x.status==='dnf'};
   const L=[['done','watched / read'],['watch','to watch'],['read','to read'],['now','in progress'],['dnf','did not finish']];
   return `<div class="top"><h1>lists</h1></div><div class="tabs">${L.map(([k,l])=>`<button data-act="listtab" data-k="${k}" class="${ui.listTab===k?'on':''}">${l}</button>`).join('')}</div>
@@ -273,9 +290,16 @@ function pageShelf(){
       return `<button class="spine" data-act="edit" data-id="${x.id}" aria-label="${esc(x.title)}" style="width:${w}px;height:${h}px;background:${c};color:${isDark(c)?'#fff':INK}">${esc(x.title)}</button>`}).join('');
     return `<div class="card" style="background:${mix(PINK,.6)}"><div class="row" style="justify-content:space-between"><h2>${title}</h2><span class="mute">${arr.length}</span></div>${arr.length?`<div class="shelfrow" style="gap:${covers?4:2}px;padding-bottom:${covers?0:0}px">${sp}</div>`:'<p class="empty">Empty shelf for now.</p>'}</div>`;
   };
-  const d=done().filter(x=>yearOf(x.finished)===y).sort((a,b)=>a.finished.localeCompare(b.finished));
-  const und=done().filter(x=>!x.finished);
-  return `<div class="top"><h1>shelf</h1><div class="row" style="align-items:center"><button data-act="year" data-n="-1" aria-label="Previous year">‹</button><b>${y}</b><button data-act="year" data-n="1" aria-label="Next year">›</button></div></div>
+  const rok=x=>ui.rmin===''||(ui.rmin==='none'?!x.rating:x.rating>=+ui.rmin);
+  const mok=x=>ui.month===''||(x.finished&&+x.finished.slice(5,7)-1===ui.month);
+  const d=done().filter(x=>x.finished&&(y==='all'||yearOf(x.finished)===y)&&mok(x)&&rok(x)).sort((a,b)=>b.finished.localeCompare(a.finished));
+  const und=ui.month===''?done().filter(x=>!x.finished&&rok(x)):[];
+  const yrs=[...new Set([new Date().getFullYear(),...done().map(x=>yearOf(x.finished)).filter(Boolean)])].sort((a,b)=>b-a);
+  const so=(o,v)=>o.map(([a,b])=>`<option value="${a}"${String(v)===String(a)?' selected':''}>${b}</option>`).join('');
+  return `<div class="top"><h1>shelf</h1></div>
+  <div class="filters"><select data-f="year" aria-label="Year">${so([['all','all years'],...yrs.map(v=>[v,v])],y)}</select>
+  <select data-f="month" aria-label="Month">${so([['','all months'],...MONTHS.map((m,i)=>[i,m])],ui.month)}</select>
+  <select data-f="rmin" aria-label="Rating">${so([['','any rating'],['5','5 stars'],['4','4+ stars'],['3','3+ stars'],['2','2+ stars'],['none','unrated']],ui.rmin)}</select></div>
   <div class="tabs">${[['covers','covers'],['spines','spines']].map(([k,l])=>`<button data-act="shelfview" data-k="${k}" class="${(S.prof.shelf!=='spines'?'covers':'spines')===k?'on':''}">${l}</button>`).join('')}</div>
   ${sh('books',d.filter(isBook))}${sh('films',d.filter(x=>x.type==='film'))}${sh('series',d.filter(x=>x.type==='series'))}${und.length?sh('finished, no date',und):''}`;
 }
@@ -332,6 +356,15 @@ function pageCalendar(){
   <button data-act="calnav" data-n="-1" aria-label="Previous">‹</button><button data-act="calnav" data-n="1" aria-label="Next">›</button></div>
   <div class="row two" style="margin-bottom:14px"><div class="card" style="background:${BLUE};margin:0;padding:10px 14px"><span class="mute">most read</span><br><b>${best(dn.filter(isBook))}</b></div><div class="card" style="background:${BLUE};margin:0;padding:10px 14px"><span class="mute">most watched</span><br><b>${best(dn.filter(screen))}</b></div></div>${body}`;
 }
+function yearStats(Y){
+  const inY=d=>d&&yearOf(d)===Y;let pages=0,mins=0,eps=0,noLen=0;
+  for(const x of all()){
+    if(isBook(x)){const lg=x.log.filter(l=>l.k==='p'&&inY(l.d)).reduce((a,l)=>a+(l.n||0),0);pages+=lg||(x.status==='done'&&inY(x.finished)?x.total:0)}
+    else if(x.type==='film'){let n=x.log.filter(l=>(l.k==='done'||l.k==='again')&&inY(l.d)).length;if(!n&&x.status==='done'&&inY(x.finished))n=1;if(n&&!x.total)noLen++;mins+=n*(x.total||0)}
+    else if(x.log.some(l=>inY(l.d))||inY(x.finished)){eps+=x.status==='done'?(x.total||x.at):x.at}
+  }
+  return {pages,mins:mins+eps*45,eps,noLen};
+}
 function pageProfile(){
   const p=S.prof,Y=new Date().getFullYear(),d=done();
   const books=d.filter(isBook).length,films=d.filter(x=>x.type==='film').length,series=d.filter(x=>x.type==='series').length;
@@ -344,10 +377,12 @@ function pageProfile(){
   const taste=tot?`<div style="font:italic 400 28px 'Instrument Serif',serif">${esc(ARCH[topG]||ARCH.other)}</div><p style="line-height:1.5;margin-top:6px">You finished ${yb} book${yb===1?'':'s'} and ${ys} film${ys===1?'':'s'} or series (${esc(label)}). ${yb/tot>=.6?'You are mostly a reader.':ys/tot>=.6?'You are mostly a watcher.':'You split your time evenly between pages and screens.'} Your most common genre is ${esc(topG)}.${avg?` You rate with an average of ★ ${avg}.`:''}</p>`:'<p class="mute">Finish a few titles and your taste profile appears here.</p>';
   const top=all().filter(x=>x.fav).sort((a,b)=>b.updated-a.updated).slice(0,3);
   const stat=(v,l,c)=>`<div style="flex:1;text-align:center;padding:12px 4px;border-radius:18px;background:${c}"><b style="display:block;font-size:28px">${v}</b><span style="font-size:12px">${l}</span></div>`;
+  const ys2=yearStats(Y),hrs=ys2.mins/60,hfmt=hrs>=100?Math.round(hrs):Math.round(hrs*10)/10;
   return `<div class="top"><h1>my profile</h1><button class="gear" data-act="tab" data-k="settings" aria-label="Settings">⚙</button></div>
   <div class="row" style="align-items:center;gap:16px;flex-wrap:nowrap"><label class="stamp" aria-label="Change profile photo"><span class="paper" style="clip-path:${STAMP}"></span><span class="pic">${p.photo?`<img src="${p.photo}" alt="" style="width:100%;height:100%;object-fit:cover">`:'<span class="mute">tap to<br>add photo</span>'}</span><input type="file" id="photo" accept="image/*"><span class="pen" aria-hidden="true">✎</span></label>
   <div style="flex:1">${p.nick&&!ui.editName?`<button class="nameh" data-act="editname" aria-label="Edit name">${esc(p.nick)}${/s$/i.test(p.nick)?'’':'’s'} shelfolio<span aria-hidden="true">✎</span></button>`:`<label style="margin:0">Name<input id="nick" value="${esc(p.nick)}" maxlength="30" placeholder="your name" enterkeyhint="done" ${ui.editName?'data-focus="1"':''} style="font:800 22px Urbanist"></label>`}</div></div>
   <div class="row" style="margin:16px 0"><div class="row" style="width:100%;flex-wrap:nowrap;gap:8px">${stat(books,'books read',PINK)}${stat(films,'films watched',BUTTER)}${stat(series,'series watched',BLUE)}</div><span class="mute">all time</span></div>
+  <div class="row" style="margin:0 0 16px"><div class="row" style="width:100%;flex-wrap:nowrap;gap:8px">${stat(ys2.pages.toLocaleString('en-US'),'pages read',mix(PINK,.4))}${stat(hfmt,'hours watched',mix(BUTTER,.3))}</div><span class="mute">${Y}${ys2.eps?` · series counted at 45 min per episode`:''}${ys2.noLen?` · ${ys2.noLen} film${ys2.noLen===1?' has':'s have'} no length set`:''}</span></div>
   <div class="card"><h2>your top 3</h2>${top.length?`<div class="row" style="justify-content:space-between;flex-wrap:nowrap">${top.map(x=>`<button data-act="edit" data-id="${x.id}" style="background:none;padding:0;min-height:0">${coverEl(x,92,138)}</button>`).join('')}</div>`:'<p class="mute">Mark titles as favorites to see them here.</p>'}</div>
   <div class="card" style="background:${mix(BUTTER,.4)}"><h2>your taste</h2>${taste}</div>
   <div class="card"><h2>books vs screen (${esc(label)})</h2>${pie([['books',yb],['films',yr.filter(x=>x.type==='film').length],['series',yr.filter(x=>x.type==='series').length]].filter(i=>i[1]))}</div>
@@ -418,7 +453,7 @@ function pageForm(){
   ${x.type==='film'?f('total','Length in minutes (sets spine size)','number','min="0" max="600" inputmode="numeric"'):''}
   ${x.type!=='film'?`<div class="row two">${f('at',unit[0],'number','min="0" inputmode="numeric"')}${f('total',unit[1],'number','min="0" inputmode="numeric"')}</div>`:''}
   ${x.type==='series'?f('season','Season','number','min="0" inputmode="numeric"'):''}
-  <div class="row two">${f('started','Started','date')}${f('finished','Finished','date')}</div>
+  <div class="row two" style="align-items:flex-start">${dateField(x,'started','Started')}${dateField(x,'finished','Finished')}</div>
   ${rateHTML(x.rating)}${feelHTML(x.feel)}
   <label>Private review<textarea name="review" rows="4">${esc(x.review)}</textarea></label>
   <label>Favorite<select name="fav">${opt([['','no'],['1','yes']],x.fav?'1':'')}</select></label>
@@ -433,10 +468,10 @@ function pageForm(){
 function render(){
   const pages={home:pageHome,shelf:pageShelf,calendar:pageCalendar,lists:pageLists,profile:pageProfile,settings:pageSettings};
   const inForm=ui.tab==='form';
-  $('#app').innerHTML=(inForm?pageForm():pages[ui.tab]())+noteModal()+(ui.msg?`<p role="status" class="mute" style="margin-top:12px">${esc(ui.msg)}</p>`:'');
+  $('#app').innerHTML=(inForm?pageForm():pages[ui.tab]())+noteModal()+cardModal()+(ui.msg?`<p role="status" class="mute" style="margin-top:12px">${esc(ui.msg)}</p>`:'');
   $('#nav').innerHTML=['home','shelf','calendar','lists','profile'].map(t=>`<button data-act="tab" data-k="${t}" class="${(ui.tab===t||(ui.tab==='settings'&&t==='profile'))?'on':''}">${t}</button>`).join('');
   $('#fab').hidden=inForm||ui.tab==='profile'||ui.tab==='settings';
-  const nf=$('[data-focus]');if(nf)nf.focus();const cx=$('.note .x');if(cx)cx.focus();
+  const nf=$('[data-focus]');if(nf)nf.focus();const cx=$('.note .x,.pop .x');if(cx&&!document.activeElement.closest('.pop'))cx.focus();
 }
 function noteModal(){
   const x=ui.note&&S.items[ui.note];if(!x||!x.review)return '';
@@ -449,7 +484,7 @@ function readForm(){
   for(const k of ['at','total','season'])if(k in d)ui.draft[k]=num(d[k]);
   if(!('at' in d)){}
 }
-const go=t=>{ui.note=null;ui.editName=false;ui.tab=t;ui.msg='';ui.sure=false;render();scrollTo(0,0)};
+const go=t=>{ui.card=null;ui.note=null;ui.editName=false;ui.tab=t;ui.msg='';ui.sure=false;render();scrollTo(0,0)};
 function newDraft(){return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),type:'book',title:'',by:'',year:'',genre:'other',status:'now',at:0,total:0,season:0,started:today(),finished:'',rating:0,review:'',feel:'',fav:false,cover:'',color:'',avg:0,src:'',tried:false,updated:0,log:[]}}
 
 /* ---------- search ---------- */
@@ -624,23 +659,50 @@ async function enrichImported(){
 /* ---------- actions ---------- */
 function applyLog(x,old){
   const t=today();
-  if(x.status==='now'&&old.status&&old.status!=='now')x.log.push({d:x.started||t,t:'started',k:'start',n:0,a:0});
+  if(x.status==='now'&&old.status&&old.status!=='now'&&x.started)x.log.push({d:x.started,t:'started',k:'start',n:0,a:0});
   if(x.type!=='film'&&x.at&&x.at!==(old.at||0)){const n=x.at-(old.at||0);x.log.push({d:t,t:progress(x),k:'p',n:isBook(x)&&n>0?n:0,a:x.at})}
-  if(x.status==='done'&&old.status!=='done')x.log.push({d:x.finished||t,t:'finished',k:'done',n:0,a:x.at||0});
+  if(x.status==='done'&&old.status!=='done'&&x.finished)x.log.push({d:x.finished,t:'finished',k:'done',n:0,a:x.at||0});
 }
 async function saveDraft(){
   readForm();const x=ui.draft;
   if(!x.title.trim()){ui.msg='Please add a title.';render();return}
+  if(!commit(x)){render();return}
+  ui.msg='';go('home');fixColors();
+}
+function commit(x){
   x.cover=safeUrl(x.cover);
   const old=S.items[x.id]||{};
-  if(x.status==='done'){x.finished=validDate(x.finished)?x.finished:today();if(x.total&&x.type!=='film')x.at=x.total}
-  if(x.status==='now'&&!validDate(x.started))x.started=today();
-  const item=clean({...x,log:x.log.slice()});if(!item){ui.msg='This title could not be saved.';render();return}
+  if(x.status==='done'&&x.total&&x.type!=='film')x.at=x.total;
+  const item=clean({...x,log:x.log.slice()});if(!item){ui.msg='This title could not be saved.';return false}
   if(x.cover!==old.cover){item.color='';item.tried=false}
   applyLog(item,old);item.updated=Date.now();
   S.items[item.id]=item;
-  if(!persist()){delete S.items[item.id];render();return}
-  ui.msg='';go('home');fixColors();
+  if(!persist()){if(old.id)S.items[item.id]=old;else delete S.items[item.id];return false}
+  return true;
+}
+function saveCard(){
+  readForm();const x=ui.draft;if(!x)return;
+  if(!commit(x)){render();return}
+  ui.card=null;ui.draft=null;ui.msg='';render();fixColors();
+}
+function dateField(x,k,l){
+  return `<div style="flex:1;min-width:0"><label>${l}<input name="${k}" type="date" value="${esc(x[k]||'')}"></label><button type="button" class="lnk" data-act="cleardate" data-k="${k}">no date</button></div>`;
+}
+function cardModal(){
+  const x=ui.card&&ui.draft;if(!x)return '';
+  const c=mix(colorOf(S.items[x.id]||x),.6);
+  const opt=(o,v)=>o.map(([a,b])=>`<option value="${esc(a)}"${String(v)===String(a)?' selected':''}>${esc(b)}</option>`).join('');
+  return `<div class="modal" data-act="closecard" role="dialog" aria-modal="true" aria-label="${esc(x.title)}"><div class="pop" style="background:${c}">
+  <button class="x" data-act="closecard" aria-label="Close">✕</button>
+  <div class="row" style="flex-wrap:nowrap;gap:14px;align-items:flex-end;margin:0 44px 8px 0">${coverEl(x,84,126)}<div style="min-width:0"><h3>${esc(x.title)}</h3><span class="mute" style="display:block">${esc(x.by||TYPES[x.type])}${x.year?' · '+esc(x.year):''}</span>${x.avg?`<span class="mute" style="display:block">avg ★ ${x.avg}${x.src?' ('+esc(x.src)+')':''}</span>`:''}</div></div>
+  <form id="form" data-card="1">
+  <label>Status<select name="status">${opt(Object.entries(ST),x.status)}</select></label>
+  <div class="row two" style="align-items:flex-start">${dateField(x,'started','Started')}${dateField(x,'finished','Finished')}</div>
+  ${rateHTML(x.rating)}${feelHTML(x.feel)}
+  <label>Private review<textarea name="review" rows="4">${esc(x.review)}</textarea></label>
+  <label class="heart"><input type="checkbox" name="fav" value="1"${x.fav?' checked':''}><span aria-hidden="true">♥</span>Favorite</label>
+  <button class="dark" style="width:100%;margin-top:10px">Save</button>
+  <button type="button" data-act="editfull" style="width:100%;margin-top:8px">More details</button></form></div></div>`;
 }
 function logProgress(id,v){
   const x=S.items[id];if(!x||!(v>0))return;
@@ -664,7 +726,11 @@ document.addEventListener('click',async e=>{
   const a=b.dataset.act,id=b.dataset.id;
   if(a==='tab')go(b.dataset.k);
   else if(a==='add'){ui.prevTab=ui.tab;ui.q='';ui.draft=newDraft();ui.results=null;ui.tab='form';ui.msg='';ui.sure=false;render();scrollTo(0,0)}
-  else if(a==='edit'){const x=S.items[id];if(x){ui.q='';ui.prevTab=ui.tab==='form'?ui.prevTab:ui.tab;ui.draft=JSON.parse(JSON.stringify(x));ui.results=null;ui.tab='form';ui.msg='';ui.sure=false;render();scrollTo(0,0)}}
+  else if(a==='edit'){const x=S.items[id];if(x){ui.draft=JSON.parse(JSON.stringify(x));ui.card=id;ui.msg='';ui.sure=false;render()}}
+  else if(a==='closecard'){if(e.target===b||b.classList.contains('x')){ui.card=null;ui.draft=null;render()}}
+  else if(a==='cleardate'){const i=document.querySelector(`[name="${b.dataset.k}"]`);if(i)i.value='';if(ui.draft)ui.draft[b.dataset.k]=''}
+  else if(a==='editfull'){readForm();const x=ui.draft;if(x){ui.q='';ui.prevTab=ui.tab;ui.card=null;ui.results=null;ui.tab='form';ui.msg='';ui.sure=false;render();scrollTo(0,0)}}
+  else if(a==='editfull_old'){const x=S.items[id];if(x){ui.q='';ui.prevTab=ui.tab==='form'?ui.prevTab:ui.tab;ui.draft=JSON.parse(JSON.stringify(x));ui.results=null;ui.tab='form';ui.msg='';ui.sure=false;render();scrollTo(0,0)}}
   else if(a==='back')go(ui.prevTab||'home');
   else if(a==='note'){ui.note=id;render()}
   else if(a==='closenote'){if(e.target===b||b.classList.contains('x')){ui.note=null;render()}}
@@ -720,17 +786,18 @@ document.addEventListener('error',e=>{const im=e.target;if(!im||!im.classList||!
   b.style.cssText+=';width:var(--w);height:var(--h);background:var(--bg);color:var(--fg);writing-mode:vertical-rl;border-radius:4px 4px 0 0;box-shadow:inset 0 8px 0 #fff4';b.textContent=t},true);
 const ORDER=['home','shelf','calendar','lists','profile'];let sw=null;
 const hScroll=el=>{for(;el&&el!==document.body;el=el.parentElement){const o=getComputedStyle(el).overflowX;if((o==='auto'||o==='scroll')&&el.scrollWidth>el.clientWidth+2)return true}return false};
-document.addEventListener('touchstart',e=>{sw=null;const t=e.touches[0];if(e.touches.length!==1||!ORDER.includes(ui.tab)||ui.note)return;
+document.addEventListener('touchstart',e=>{sw=null;const t=e.touches[0];if(e.touches.length!==1||!ORDER.includes(ui.tab)||ui.note||ui.card)return;
   if(e.target.closest('[data-stars],input,textarea,select,.nav,#nav')||hScroll(e.target))return;sw={x:t.clientX,y:t.clientY}},{passive:true});
 document.addEventListener('touchend',e=>{if(!sw)return;const t=e.changedTouches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y;sw=null;
   if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.6)return;
   const i=ORDER.indexOf(ui.tab),n=i+(dx<0?1:-1);if(n<0||n>=ORDER.length)return;
   document.documentElement.style.setProperty('--sx',(dx<0?'24px':'-24px'));go(ORDER[n])},{passive:true});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ui.note){ui.note=null;render()}if(e.key==='Enter'&&e.target.id==='nick'){e.preventDefault();e.target.blur()}});
-document.addEventListener('submit',e=>{e.preventDefault();saveDraft()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(ui.note||ui.card)){ui.note=null;ui.card=null;ui.draft=null;render()}if(e.key==='Enter'&&e.target.id==='nick'){e.preventDefault();e.target.blur()}});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.dataset&&e.target.dataset.card)saveCard();else saveDraft()});
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.name==='status'&&ui.draft){ui.draft._st=true}
+  else if(t.dataset&&t.dataset.f){const v=t.value;if(t.dataset.f==='year')ui.year=v==='all'?'all':+v;else if(t.dataset.f==='month')ui.month=v===''?'':+v;else ui.rmin=v;render()}
   else if(t.id==='nick'){S.prof.nick=t.value.trim().slice(0,30);ui.editName=false;persist();render()}
   else if(t.dataset&&t.dataset.set){const k=t.dataset.set;if(k==='relay'){const u=safeUrl(t.value.trim());S.prof.relay=u;ui.msg=t.value.trim()&&!u?'The relay address must start with https://':'';}else S.prof[k]=num(t.value)||S.prof[k];persist();render()}
   else if(t.id==='photo'&&t.files[0]){try{S.prof.photo=await resizePhoto(t.files[0]);persist();render()}catch(err){ui.msg='That photo could not be read.';render()}}
