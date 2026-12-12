@@ -35,6 +35,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .pop{position:relative;width:min(100%,380px);max-height:90vh;overflow:auto;border-radius:26px;padding:20px 18px 22px;box-shadow:0 14px 34px #0006}
 .pop .x{position:absolute;right:10px;top:10px;width:40px;height:40px;padding:0;border-radius:50%;background:var(--ink);color:#fff;font-size:18px;z-index:2}
 .pop h3{font:italic 400 28px/1.05 'Instrument Serif',serif;margin:0 0 4px}
+.err{color:#B3261E;font-weight:700;font-size:13px;margin:6px 0 0}
 .heart{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700}
 .heart input{position:absolute;opacity:0;width:1px;height:1px}
 .heart span{font-size:30px;line-height:1;color:#00000033}
@@ -136,7 +137,7 @@ const FEEL={'😻':'loved it','🥹':'made me cry','🤯':'mind blown','😕':'c
 const TMDB_GENRES={28:'action',12:'action',16:'animation',35:'comedy',80:'mystery & thriller',99:'documentary',18:'drama',10751:'comedy',14:'fantasy',36:'history',27:'horror',9648:'mystery & thriller',10749:'romance',878:'sci-fi',53:'mystery & thriller',10752:'history',37:'action',10759:'action',10765:'sci-fi',10768:'history',10762:'animation',10766:'drama'};
 const ARCH={'literary fiction':'the literary wanderer','romance':'the quiet romantic','mystery & thriller':'the midnight detective','fantasy':'the dreamer of other worlds','sci-fi':'the future gazer','horror':'the shadow chaser','history':'the time traveler','biography':'the people watcher','poetry':'the line collector','drama':'the heart on the sleeve','comedy':'the comfort laugher','action':'the adrenaline seeker','animation':'the forever kid','documentary':'the curious mind','other':'the open explorer'};
 let S={items:{},prof:{nick:'',photo:'',goalBooks:50,goalFilms:60,relay:'',shelf:'covers'}};
-let ui={month:'',rmin:'',card:null,imp:null,impBusy:false,enrich:null,editName:false,note:null,q:'',tab:'home',listTab:'done',cal:'month',calDate:new Date(),year:new Date().getFullYear(),draft:null,results:null,msg:'',sure:false};
+let ui={err:'',month:'',rmin:'',card:null,imp:null,impBusy:false,enrich:null,editName:false,note:null,q:'',tab:'home',listTab:'done',cal:'month',calDate:new Date(),year:new Date().getFullYear(),draft:null,results:null,msg:'',sure:false};
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -453,7 +454,7 @@ function pageForm(){
   ${x.type==='film'?f('total','Length in minutes (sets spine size)','number','min="0" max="600" inputmode="numeric"'):''}
   ${x.type!=='film'?`<div class="row two">${f('at',unit[0],'number','min="0" inputmode="numeric"')}${f('total',unit[1],'number','min="0" inputmode="numeric"')}</div>`:''}
   ${x.type==='series'?f('season','Season','number','min="0" inputmode="numeric"'):''}
-  <div class="row two" style="align-items:flex-start">${dateField(x,'started','Started')}${dateField(x,'finished','Finished')}</div>
+  <div class="row two" style="align-items:flex-start">${dateField(x,'started','Started')}${dateField(x,'finished','Finished')}</div>${dateErrEl()}
   ${rateHTML(x.rating)}${feelHTML(x.feel)}
   <label>Private review<textarea name="review" rows="4">${esc(x.review)}</textarea></label>
   <label>Favorite<select name="fav">${opt([['','no'],['1','yes']],x.fav?'1':'')}</select></label>
@@ -484,7 +485,7 @@ function readForm(){
   for(const k of ['at','total','season'])if(k in d)ui.draft[k]=num(d[k]);
   if(!('at' in d)){}
 }
-const go=t=>{ui.card=null;ui.note=null;ui.editName=false;ui.tab=t;ui.msg='';ui.sure=false;render();scrollTo(0,0)};
+const go=t=>{ui.err='';ui.card=null;ui.note=null;ui.editName=false;ui.tab=t;ui.msg='';ui.sure=false;render();scrollTo(0,0)};
 function newDraft(){return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),type:'book',title:'',by:'',year:'',genre:'other',status:'now',at:0,total:0,season:0,started:today(),finished:'',rating:0,review:'',feel:'',fav:false,cover:'',color:'',avg:0,src:'',tried:false,updated:0,log:[]}}
 
 /* ---------- search ---------- */
@@ -669,7 +670,10 @@ async function saveDraft(){
   if(!commit(x)){render();return}
   ui.msg='';go('home');fixColors();
 }
+function dateErr(s,f){return validDate(s)&&validDate(f)&&s>f?'The start date is after the end date. Please fix one of them.':''}
 function commit(x){
+  ui.err=dateErr(x.started,x.finished);if(ui.err)return false;
+  if(validDate(x.finished)&&x.finished<today()&&x.status!=='dnf')x.status='done';
   x.cover=safeUrl(x.cover);
   const old=S.items[x.id]||{};
   if(x.status==='done'&&x.total&&x.type!=='film')x.at=x.total;
@@ -685,6 +689,7 @@ function saveCard(){
   if(!commit(x)){render();return}
   ui.card=null;ui.draft=null;ui.msg='';render();fixColors();
 }
+function dateErrEl(){return `<p class="err" id="dateerr" role="alert"${ui.err?'':' hidden'}>${esc(ui.err)}</p>`}
 function dateField(x,k,l){
   return `<div style="flex:1;min-width:0"><label>${l}<input name="${k}" type="date" value="${esc(x[k]||'')}"></label><button type="button" class="lnk" data-act="cleardate" data-k="${k}">no date</button></div>`;
 }
@@ -697,7 +702,7 @@ function cardModal(){
   <div class="row" style="flex-wrap:nowrap;gap:14px;align-items:flex-end;margin:0 44px 8px 0">${coverEl(x,84,126)}<div style="min-width:0"><h3>${esc(x.title)}</h3><span class="mute" style="display:block">${esc(x.by||TYPES[x.type])}${x.year?' · '+esc(x.year):''}</span>${x.avg?`<span class="mute" style="display:block">avg ★ ${x.avg}${x.src?' ('+esc(x.src)+')':''}</span>`:''}</div></div>
   <form id="form" data-card="1">
   <label>Status<select name="status">${opt(Object.entries(ST),x.status)}</select></label>
-  <div class="row two" style="align-items:flex-start">${dateField(x,'started','Started')}${dateField(x,'finished','Finished')}</div>
+  <div class="row two" style="align-items:flex-start">${dateField(x,'started','Started')}${dateField(x,'finished','Finished')}</div>${dateErrEl()}
   ${rateHTML(x.rating)}${feelHTML(x.feel)}
   <label>Private review<textarea name="review" rows="4">${esc(x.review)}</textarea></label>
   <label class="heart"><input type="checkbox" name="fav" value="1"${x.fav?' checked':''}><span aria-hidden="true">♥</span>Favorite</label>
@@ -726,8 +731,8 @@ document.addEventListener('click',async e=>{
   const a=b.dataset.act,id=b.dataset.id;
   if(a==='tab')go(b.dataset.k);
   else if(a==='add'){ui.prevTab=ui.tab;ui.q='';ui.draft=newDraft();ui.results=null;ui.tab='form';ui.msg='';ui.sure=false;render();scrollTo(0,0)}
-  else if(a==='edit'){const x=S.items[id];if(x){ui.draft=JSON.parse(JSON.stringify(x));ui.card=id;ui.msg='';ui.sure=false;render()}}
-  else if(a==='closecard'){if(e.target===b||b.classList.contains('x')){ui.card=null;ui.draft=null;render()}}
+  else if(a==='edit'){const x=S.items[id];if(x){ui.err='';ui.draft=JSON.parse(JSON.stringify(x));ui.card=id;ui.msg='';ui.sure=false;render()}}
+  else if(a==='closecard'){if(e.target===b||b.classList.contains('x')){ui.err='';ui.card=null;ui.draft=null;render()}}
   else if(a==='cleardate'){const i=document.querySelector(`[name="${b.dataset.k}"]`);if(i)i.value='';if(ui.draft)ui.draft[b.dataset.k]=''}
   else if(a==='editfull'){readForm();const x=ui.draft;if(x){ui.q='';ui.prevTab=ui.tab;ui.card=null;ui.results=null;ui.tab='form';ui.msg='';ui.sure=false;render();scrollTo(0,0)}}
   else if(a==='editfull_old'){const x=S.items[id];if(x){ui.q='';ui.prevTab=ui.tab==='form'?ui.prevTab:ui.tab;ui.draft=JSON.parse(JSON.stringify(x));ui.results=null;ui.tab='form';ui.msg='';ui.sure=false;render();scrollTo(0,0)}}
@@ -797,6 +802,10 @@ document.addEventListener('submit',e=>{e.preventDefault();if(e.target.dataset&&e
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.name==='status'&&ui.draft){ui.draft._st=true}
+  else if((t.name==='started'||t.name==='finished')&&ui.draft&&t.form){
+    const g=n=>(t.form.elements[n]||{}).value||'',er=dateErr(g('started'),g('finished')),el=$('#dateerr');
+    if(el){el.textContent=er;el.hidden=!er}ui.err=er;
+    const st=t.form.elements.status;if(t.name==='finished'&&!er&&validDate(t.value)&&t.value<today()&&st&&st.value!=='dnf'){st.value='done';ui.draft._st=true}}
   else if(t.dataset&&t.dataset.f){const v=t.value;if(t.dataset.f==='year')ui.year=v==='all'?'all':+v;else if(t.dataset.f==='month')ui.month=v===''?'':+v;else ui.rmin=v;render()}
   else if(t.id==='nick'){S.prof.nick=t.value.trim().slice(0,30);ui.editName=false;persist();render()}
   else if(t.dataset&&t.dataset.set){const k=t.dataset.set;if(k==='relay'){const u=safeUrl(t.value.trim());S.prof.relay=u;ui.msg=t.value.trim()&&!u?'The relay address must start with https://':'';}else S.prof[k]=num(t.value)||S.prof[k];persist();render()}
