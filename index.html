@@ -214,8 +214,51 @@ function load(){
   if(!raw){try{const old=JSON.parse(localStorage.getItem('diary')||'null');if(old){raw={};for(const k in old){const o=old[k];if(o&&typeof o==='object'){o.color=COLS[+o.c]||'';raw[k]=o}}}}catch(e){}}
   for(const k in (raw||{})){const c=clean(raw[k]);if(c)S.items[c.id]=c}
   for(const x of Object.values(S.items))if(x.status==='done'&&validDate(x.finished))for(const l of x.log)if(l.k==='p'&&l.d>x.finished)l.d=x.finished;
+  if(dedupe())persist();
 }
 function persist(){try{localStorage.setItem('shelfolio.items',JSON.stringify(S.items));localStorage.setItem('shelfolio.prof',JSON.stringify(S.prof));return true}catch(e){ui.msg='Your phone ran out of storage space, so the last change could not be saved.';return false}}
+
+/* ---------- duplicate merge ---------- */
+function dedupe(){
+  const nz=v=>String(v||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const toks=v=>new Set(nz(v).split(' ').filter(w=>w.length>1));
+  const RANK={done:3,now:2,dnf:1,want:0};
+  const score=x=>(x.cover?1000:0)+(x.log||[]).length*3+(x.rating?5:0)+(x.review?5:0)+(x.finished?2:0)+(x.started?1:0);
+  const groups={};
+  for(const x of Object.values(S.items)){const k=x.type+'|'+nz(x.title)+(x.type==='series'?'|'+(x.season||1):'');(groups[k]=groups[k]||[]).push(x)}
+  let merged=0;
+  for(const g of Object.values(groups)){
+    if(g.length<2)continue;
+    const cl=[];
+    for(const x of g){
+      const m=cl.find(c=>{const a=c[0];
+        if(x.isbn&&a.isbn)return x.isbn===a.isbn;
+        if(x.type==='book'){const A=toks(x.by),B=toks(a.by);if(A.size&&B.size&&![...A].some(w=>B.has(w)))return false}
+        else if(x.year&&a.year&&Math.abs(+x.year-+a.year)>1)return false;
+        return true});
+      if(m)m.push(x);else cl.push([x]);
+    }
+    for(const c of cl){
+      if(c.length<2)continue;
+      c.sort((a,b)=>score(b)-score(a)||(b.updated||0)-(a.updated||0));
+      const w=c[0];
+      for(const l of c.slice(1)){
+        for(const f of ['by','year','genre','color','cover','isbn','src','yid','avg','total','at','season','started','finished','rating','review','feel']){
+          if((w[f]===''||w[f]==null||w[f]===0||(f==='genre'&&w[f]==='other'))&&l[f])w[f]=l[f]}
+        if(l.fav)w.fav=true;
+        if((RANK[l.status]||0)>(RANK[w.status]||0)){w.status=l.status;if(l.at>w.at)w.at=l.at}
+        const seen=new Set((w.log||[]).map(e=>[e.d,e.k,e.n,e.a,e.t].join('|')));
+        for(const e of l.log||[]){const k=[e.d,e.k,e.n,e.a,e.t].join('|');if(!seen.has(k)){seen.add(k);w.log.push(e)}}
+        w.log.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+        w.updated=Math.max(w.updated||0,l.updated||0);
+        delete S.items[l.id];merged++;
+      }
+      if(w.cover&&!w.color)w.tried=false;
+    }
+  }
+  return merged;
+}
+const dupMsg=n=>n?`Merged ${n} duplicate${n===1?'':'s'}, keeping the one with a cover.`:'';
 
 /* ---------- data helpers ---------- */
 const all=()=>Object.values(S.items);
@@ -730,7 +773,9 @@ function commit(x){
   if(x.cover!==old.cover){item.color='';item.tried=false}
   applyLog(item,old);item.updated=Date.now();
   S.items[item.id]=item;
-  if(!persist()){if(old.id)S.items[item.id]=old;else delete S.items[item.id];return false}
+  const snap=JSON.stringify(S.items),mg=dedupe();
+  if(!persist()){S.items=JSON.parse(snap);if(old.id)S.items[item.id]=old;else delete S.items[item.id];return false}
+  if(mg)ui.msg=dupMsg(mg);
   return true;
 }
 function saveCard(){
@@ -826,7 +871,7 @@ document.addEventListener('click',async e=>{
   else if(a==='del'){if(ui.sure){delete S.items[ui.draft.id];persist();go('lists')}else{ui.sure=true;render()}}
   else if(a==='export')exportBackup();
   else if(a==='cancelimport'){ui.imp=null;render()}
-  else if(a==='doimport'&&ui.imp){const n=ui.imp.items.length;for(const it of ui.imp.items){const c=clean(it);if(c)S.items[c.id]=c}ui.imp=null;persist();ui.msg=`Imported ${n} titles.`;render();enrichImported()}
+  else if(a==='doimport'&&ui.imp){const n=ui.imp.items.length;for(const it of ui.imp.items){const c=clean(it);if(c)S.items[c.id]=c}const mg=dedupe();ui.imp=null;persist();ui.msg=`Imported ${n} titles.`+(mg?' '+dupMsg(mg):'');render();enrichImported()}
   else if(a==='enrich'){enrichImported()}
 });
 function setRating(v){
@@ -873,7 +918,7 @@ document.addEventListener('change',async e=>{
   else if(t.id==='import'&&t.files[0]){
     try{const j=JSON.parse(await t.files[0].text());const arr=Array.isArray(j)?j:j.items;let n=0;for(const o of arr||[]){const c=clean(o);if(c){S.items[c.id]=c;n++}}
       if(j.prof&&typeof j.prof==='object'){S.prof.nick=j.prof.nick==='reader'?S.prof.nick:String(j.prof.nick||S.prof.nick).slice(0,30);S.prof.goalBooks=num(j.prof.goalBooks)||S.prof.goalBooks;S.prof.goalFilms=num(j.prof.goalFilms)||S.prof.goalFilms;if(/^data:image\/jpeg;base64,/.test(j.prof.photo||''))S.prof.photo=j.prof.photo}
-      persist();ui.msg=n+' titles restored.';render();fixColors()}catch(err){ui.msg='That file could not be read.';render()}
+      const mg=dedupe();persist();ui.msg=n+' titles restored.'+(mg?' '+dupMsg(mg):'');render();fixColors()}catch(err){ui.msg='That file could not be read.';render()}
   }
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='q'){e.preventDefault();const b=document.querySelector('[data-act="search"]');b&&b.click()}});

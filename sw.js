@@ -1,4 +1,4 @@
-const C='shelfolio-v11';
+const C='shelfolio-v12';
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.json','icon.png']))));
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
